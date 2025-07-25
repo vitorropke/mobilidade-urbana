@@ -59,15 +59,14 @@ Output Files:
         - `access_using_sum`: The accessibility value using the sum statistics.
 """
 import pandas as pd
-from pandas import DataFrame
 
 
-def calculate_by_route(data: DataFrame, file_name: str) -> None:
+def calculate_by_route(data: pd.DataFrame, file_name: str) -> None:
     """
     Calculates Allen et al.'s accessibility index using travel times and saves the results to a CSV file.
 
     Args:
-        data (DataFrame): The DataFrame containing travel time data with `trav_time_mean`, `trav_time_median`,
+        data (pd.DataFrame): The pd.DataFrame containing travel time data with `trav_time_mean`, `trav_time_median`,
             `trav_time_sum` and `trip_count` columns.
         file_name (str): The file path where the output CSV will be saved.
 
@@ -81,25 +80,25 @@ def calculate_by_route(data: DataFrame, file_name: str) -> None:
     }).to_csv(path_or_buf=file_name)
 
 
-def calculate_by_stop(data: DataFrame, file_name: str) -> None:
+def calculate_by_stop(data: pd.DataFrame, file_name: str) -> None:
     """
     Splits travel time data by stop, calculates Allen et al.'s accessibility index, and saves the results to a CSV file.
 
     Args:
-        data (DataFrame): The DataFrame containing travel time data indexed by stop.
+        data (pd.DataFrame): The pd.DataFrame containing travel time data indexed by stop.
         file_name (str): The file path where the output CSV will be saved.
 
     Returns:
         None
     """
-    split_data: DataFrame = pd.DataFrame(data={
+    split_data: pd.DataFrame = pd.DataFrame(data={
         'stop': data.index.to_series().str.split(pat=' ', expand=True)[1],
         'access_using_mean': data['trav_time_mean'],
         'access_using_median': data['trav_time_median'],
         'access_using_sum': data['trav_time_sum']
     })
 
-    grouped_data: DataFrame = split_data.groupby(by='stop').sum()
+    grouped_data: pd.DataFrame = split_data.groupby(by='stop').sum()
 
     grouped_data = grouped_data / (grouped_data.shape[0] - 1)
 
@@ -115,14 +114,14 @@ def main() -> None:
         None
     """
     selected_columns: list[str] = ['route', 'trav_time_mean', 'trav_time_median', 'trav_time_sum', 'trip_count']
-    scenario_a: DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_a.csv', index_col='route',
-                                        usecols=selected_columns)
-    scenario_b: DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_b.csv', index_col='route',
-                                        usecols=selected_columns)
-    scenario_c: DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_c.csv', index_col='route',
-                                        usecols=selected_columns)
-    scenario_d: DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_d.csv', index_col='route',
-                                        usecols=selected_columns)
+    scenario_a: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_a.csv', index_col='route',
+                                           usecols=selected_columns)
+    scenario_b: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_b.csv', index_col='route',
+                                           usecols=selected_columns)
+    scenario_c: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_c.csv', index_col='route',
+                                           usecols=selected_columns)
+    scenario_d: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_d.csv', index_col='route',
+                                           usecols=selected_columns)
 
     calculate_by_route(data=scenario_a, file_name='allen/by_route/scenario_a.csv')
     calculate_by_route(data=scenario_b, file_name='allen/by_route/scenario_b.csv')
@@ -135,5 +134,5 @@ def main() -> None:
     calculate_by_stop(data=scenario_d, file_name='allen/by_stop/scenario_d.csv')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

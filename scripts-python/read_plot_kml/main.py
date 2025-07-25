@@ -1,11 +1,11 @@
-from geopandas import GeoDataFrame
+import geopandas as gpd
 
 from generate_map import generate_map
 from read_kml import read_kml
 
 
 def main():
-    data: GeoDataFrame = read_kml(filename='input.kml')
+    data: gpd.GeoDataFrame = read_kml(filename='input.kml')
     generate_map(data=data, filename='output.pdf')
 
 

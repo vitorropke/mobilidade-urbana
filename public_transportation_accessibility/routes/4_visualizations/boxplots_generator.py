@@ -49,35 +49,34 @@ Output Files:
     - `statistics_boxplot.pdf`: Contains the boxplots of the statistics (`Average trip`, `Median trip`, `Average wait`,
       `Median wait`, `Longest trip`, `Shortest trip`, `Longest wait`, `Shortest wait`) grouped by the scenarios.
 """
-import matplotlib
+import matplotlib as mpl
 import matplotlib.pyplot as plt
 import pandas as pd
-from pandas import DataFrame
 
-matplotlib.rcParams['font.family'] = ['Times New Roman']
-matplotlib.rcParams['font.size'] = 7
+mpl.rcParams['font.family'] = ['Times New Roman']
+mpl.rcParams['font.size'] = 7
 
 
-def read_csvs(filepath: str, index: str, selected_columns: list[str] = None) -> list[DataFrame]:
+def read_csvs(filepath: str, index: str, selected_columns: list[str] = None) -> list[pd.DataFrame]:
     """
-    Reads CSV files for different scenarios and returns them as a list of DataFrames.
+    Reads CSV files for different scenarios and returns them as a list of pd.DataFrames.
 
     Args:
         filepath (str): The directory path containing the scenario CSV files.
-        index (str): The column to set as the index for the DataFrame.
+        index (str): The column to set as the index for the pd.DataFrame.
         selected_columns (list[str], optional): Specific columns to read from the CSV files.
 
     Returns:
-        list[DataFrame]: List containing DataFrames for scenarios A, B, C and D.
+        list[pd.DataFrame]: List containing pd.DataFrames for scenarios A, B, C and D.
     """
-    scenario_a: DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_a.csv', index_col=index,
-                                        usecols=selected_columns)
-    scenario_b: DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_b.csv', index_col=index,
-                                        usecols=selected_columns)
-    scenario_c: DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_c.csv', index_col=index,
-                                        usecols=selected_columns)
-    scenario_d: DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_d.csv', index_col=index,
-                                        usecols=selected_columns)
+    scenario_a: pd.DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_a.csv', index_col=index,
+                                           usecols=selected_columns)
+    scenario_b: pd.DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_b.csv', index_col=index,
+                                           usecols=selected_columns)
+    scenario_c: pd.DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_c.csv', index_col=index,
+                                           usecols=selected_columns)
+    scenario_d: pd.DataFrame = pd.read_csv(filepath_or_buffer=f'{filepath}/scenario_d.csv', index_col=index,
+                                           usecols=selected_columns)
 
     return [scenario_a, scenario_b, scenario_c, scenario_d]
 
@@ -98,7 +97,7 @@ def plot_allen() -> None:
     columns: list[str] = ['access_using_mean', 'access_using_median', 'access_using_sum']
     titles: list[list[str]] = [['mean', 'median', 'sum'], ['by route', 'by stop']]
     for i in range(2):
-        scenarios: list[DataFrame] = read_csvs(filepath=f'../3_indexes/allen/{filepaths[i]}', index=indexes[i])
+        scenarios: list[pd.DataFrame] = read_csvs(filepath=f'../3_indexes/allen/{filepaths[i]}', index=indexes[i])
         for j in range(3):
             axs[i, j].boxplot(x=[scenario[columns[j]] for scenario in scenarios], orientation='horizontal',
                               tick_labels=scenario_labels)
@@ -112,6 +111,7 @@ def plot_allen() -> None:
     axs[1, 1].set(xlabel='Accessibility', yticklabels=[])
     axs[1, 2].set(xlabel='Accessibility', yticklabels=[])
 
+    plt.tight_layout()
     plt.savefig(fname='allen_boxplot.pdf', transparent=True, bbox_inches='tight')
 
 
@@ -125,7 +125,7 @@ def plot_brac_and_ferr() -> None:
     """
     plt.figure()
 
-    scenarios: list[DataFrame] = read_csvs(filepath='../3_indexes/brac_and_ferr', index='route')
+    scenarios: list[pd.DataFrame] = read_csvs(filepath='../3_indexes/brac_and_ferr', index='route')
     scenario_labels: list[str] = ['Scenario A', 'Scenario B', 'Scenario C', 'Scenario D']
     plt.boxplot(x=[scenario['accessibility'] for scenario in scenarios], orientation='horizontal',
                 tick_labels=scenario_labels)
@@ -135,16 +135,17 @@ def plot_brac_and_ferr() -> None:
     minimum_limit: float = -0.05 * maximum_limit
     plt.xlim(minimum_limit, maximum_limit)
 
+    plt.tight_layout()
     plt.savefig(fname='brac_and_ferr_boxplot.pdf', transparent=True, bbox_inches='tight')
 
 
-def time_to_minutes(data: DataFrame) -> None:
+def time_to_minutes(data: pd.DataFrame) -> None:
     """
-    Converts time-related columns in a DataFrame from timedelta to total minutes, if the column values has the format
+    Converts time-related columns in a pd.DataFrame from timedelta to total minutes, if the column values has the format
     `hh:mm:ss`.
 
     Args:
-        data (DataFrame): The DataFrame containing time-related columns.
+        data (pd.DataFrame): The pd.DataFrame containing time-related columns.
 
     Returns:
         None
@@ -182,7 +183,8 @@ def plot_statistics() -> None:
     """
     selected_columns: list[str] = ['route', 'trav_time_mean', 'trav_time_median', 'wait_time_mean', 'wait_time_median',
                                    'max_trav_time', 'min_trav_time', 'max_wait_time', 'min_wait_time']
-    scenarios: list[DataFrame] = read_csvs(filepath='../2_statistics', index='route', selected_columns=selected_columns)
+    scenarios: list[pd.DataFrame] = read_csvs(filepath='../2_statistics', index='route',
+                                              selected_columns=selected_columns)
 
     for i in range(len(scenarios)):
         scenarios[i] = scenarios[i][selected_columns[1:]]
@@ -205,6 +207,7 @@ def plot_statistics() -> None:
         ax.set_xlabel(xlabel='Time in minutes')
         ax.label_outer()
 
+    plt.tight_layout()
     plt.savefig(fname='statistics_boxplot.pdf', transparent=True, bbox_inches='tight')
 
 
@@ -220,5 +223,5 @@ def main() -> None:
     plot_statistics()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

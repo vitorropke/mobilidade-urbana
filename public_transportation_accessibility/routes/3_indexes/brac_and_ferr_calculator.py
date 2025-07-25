@@ -65,10 +65,9 @@ Output Files:
         - `accessibility`: The accessibility value of the route.
 """
 import pandas as pd
-from pandas import DataFrame
 
 
-def calculate_accessibility(group_data: DataFrame) -> float:
+def calculate_accessibility(group_data: pd.DataFrame) -> float:
     """
     Calculates Bracarense and Ferreira's accessibility score for a group of trips.
 
@@ -76,7 +75,7 @@ def calculate_accessibility(group_data: DataFrame) -> float:
     inverse of the normalized values. A lower travel time contributes to a higher accessibility score.
 
     Args:
-        group_data (DataFrame): The DataFrame containing travel time data for a group of trips.
+        group_data (pd.DataFrame): The pd.DataFrame containing travel time data for a group of trips.
 
     Returns:
         float: The calculated accessibility score.
@@ -90,7 +89,7 @@ def calculate_accessibility(group_data: DataFrame) -> float:
     return (1.0 - ((group_data['trav_time'] - t_min) / (t_max - t_min))).sum()
 
 
-def process_and_calculate(data: DataFrame, file_name: str) -> None:
+def process_and_calculate(data: pd.DataFrame, file_name: str) -> None:
     """
     Process the trip data and calculate the accessibility scores for each person.
 
@@ -99,7 +98,7 @@ def process_and_calculate(data: DataFrame, file_name: str) -> None:
     The results are saved to a CSV file.
 
     Args:
-        data (DataFrame): The DataFrame containing trip data.
+        data (pd.DataFrame): The pd.DataFrame containing trip data.
         file_name (str): The file path where the output CSV will be saved.
 
     Returns:
@@ -135,14 +134,14 @@ def main() -> None:
         None
     """
     selected_columns: list[str] = ['person', 'trav_time', 'modes']
-    scenario_a: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_a/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
-    scenario_b: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_b/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
-    scenario_c: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_c/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
-    scenario_d: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_d/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
+    scenario_a: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_a/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
+    scenario_b: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_b/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
+    scenario_c: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_c/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
+    scenario_d: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_d/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
 
     process_and_calculate(data=scenario_a, file_name='brac_and_ferr/scenario_a.csv')
     process_and_calculate(data=scenario_b, file_name='brac_and_ferr/scenario_b.csv')
@@ -150,5 +149,5 @@ def main() -> None:
     process_and_calculate(data=scenario_d, file_name='brac_and_ferr/scenario_d.csv')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

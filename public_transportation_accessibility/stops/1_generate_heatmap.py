@@ -9,11 +9,6 @@ Key Features:
     - The map centers around a specific location with customizable zoom.
     - The layout is styled with minimal margins and a specific font family and size.
 
-Dependencies:
-    - `pandas`: Used for data manipulation and processing.
-    - `plotly`: Used for creating the scatter map visualization.
-    - `kaleido`: Used for exporting plotly figures as static images, generating PDF and other image formats.
-
 Input File:
     - `ingram_indexes.csv`: A CSV file containing the following columns:
         - `latitude`: The latitude of each data point.
@@ -23,10 +18,18 @@ Input File:
 Output File:
     - `heatmap.pdf`: A PDF file containing the heatmap visualization.
 """
+import contextily as cx
+import geopandas as gpd
+import matplotlib as mpl
 import pandas as pd
-import plotly.express as px
+
+from geopandas import GeoDataFrame
+from matplotlib import pyplot as plt
+from matplotlib.axes import Axes
 from pandas import DataFrame
-from plotly.graph_objs import Figure
+
+mpl.rcParams['font.family'] = ['Times New Roman']
+mpl.rcParams['font.size'] = 7
 
 
 def main() -> None:
@@ -36,17 +39,29 @@ def main() -> None:
     Returns:
         None
     """
-    indexes: DataFrame = pd.read_csv('ingram_indexes.csv')
+    data: DataFrame = pd.read_csv(filepath_or_buffer='ingram_indexes.csv', index_col='stop')
+    indexes: GeoDataFrame = gpd.GeoDataFrame(data=data, geometry=gpd.points_from_xy(data.longitude, data.latitude),
+                                             crs='EPSG:4326')
 
-    fig: Figure = px.scatter_map(data_frame=indexes, lat='latitude', lon='longitude', color='accessibility',
-                                 labels={'accessibility': 'Accessibility'},
-                                 color_continuous_scale=px.colors.sequential.Plasma, zoom=11.34,
-                                 center={'lat': -5.181, 'lon': -37.34}, map_style='carto-positron-nolabels')
+    # Put points (bus stops)
+    axis: Axes = indexes.plot(column='accessibility', cmap='plasma', legend=True, figsize=(9, 9),
+                              legend_kwds={"label": "Accessibility"})
 
-    fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), font_family='Times New Roman', font_size=7)
+    # Position the map limits
+    axis.set_xlim(left=-37.40, right=-37.28)
+    axis.set_ylim(bottom=-5.25, top=-5.11)
 
-    fig.write_image('heatmap.pdf')
+    # Put axis labels
+    axis.set_xlabel(xlabel='Longitude')
+    axis.set_ylabel(ylabel='Latitude')
+
+    # Put a map in the background
+    cx.add_basemap(ax=axis, zoom=14, source=cx.providers.CartoDB.PositronNoLabels, crs=indexes.crs)
+
+    # Save figure
+    plt.tight_layout()
+    plt.savefig(fname='heatmap.pdf', transparent=True, bbox_inches='tight')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

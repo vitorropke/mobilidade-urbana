@@ -59,10 +59,9 @@ Output File:
         - `trip_count`: The total number of trips of the route.
 """
 import pandas as pd
-from pandas import DataFrame, Series
 
 
-def process_and_save(data: DataFrame, file_name: str) -> None:
+def process_and_save(data: pd.DataFrame, file_name: str) -> None:
     """
     Processes trip data and saves statistical summaries to a CSV file.
 
@@ -71,12 +70,12 @@ def process_and_save(data: DataFrame, file_name: str) -> None:
         2. Converts travel and wait times to minutes.
         3. Computes mean, median, sum, maximum, and minimum values for travel and wait times, grouped by person.
         4. Counts the number of trips per route.
-        5. Concatenates the results into a single DataFrame.
+        5. Concatenates the results into a single pd.DataFrame.
         6. (Optional) Formats time-related columns as `hh:mm:ss`.
-        7. Saves the processed DataFrame to a CSV file.
+        7. Saves the processed pd.DataFrame to a CSV file.
 
     Args:
-        data (DataFrame): The DataFrame containing trip data. Must include the columns:
+        data (pd.DataFrame): The pd.DataFrame containing trip data. Must include the columns:
             - `person`: Identifier for each individual.
             - `dep_time`: Departure time of the trip.
             - `trav_time`: Total travel time.
@@ -105,35 +104,36 @@ def process_and_save(data: DataFrame, file_name: str) -> None:
     filtered_data['person'] = filtered_data['person'].str[:-9]
 
     # Calculate.
-    mean_data: DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').mean().rename(
+    mean_data: pd.DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').mean().rename(
         columns={'trav_time': 'trav_time_mean', 'wait_time': 'wait_time_mean'})
 
-    median_data: DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').median().rename(
+    median_data: pd.DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(
+        by='person').median().rename(
         columns={'trav_time': 'trav_time_median', 'wait_time': 'wait_time_median'})
 
-    sum_data: DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').sum().rename(
+    sum_data: pd.DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').sum().rename(
         columns={'trav_time': 'trav_time_sum', 'wait_time': 'wait_time_sum'})
 
-    max_trav_time_data: DataFrame = filtered_data[['person', 'dep_time', 'trav_time']].loc[
+    max_trav_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'trav_time']].loc[
         filtered_data.groupby(by='person')['trav_time'].idxmax()].set_index(keys='person').rename(
         columns={'dep_time': 'max_trav_time_dep_time', 'trav_time': 'max_trav_time'})
 
-    min_trav_time_data: DataFrame = filtered_data[['person', 'dep_time', 'trav_time']].loc[
+    min_trav_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'trav_time']].loc[
         filtered_data.groupby(by='person')['trav_time'].idxmin()].set_index(keys='person').rename(
         columns={'dep_time': 'min_trav_time_dep_time', 'trav_time': 'min_trav_time'})
 
-    max_wait_time_data: DataFrame = filtered_data[['person', 'dep_time', 'wait_time']].loc[
+    max_wait_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'wait_time']].loc[
         filtered_data.groupby(by='person')['wait_time'].idxmax()].set_index(keys='person').rename(
         columns={'dep_time': 'max_wait_time_dep_time', 'wait_time': 'max_wait_time'})
 
-    min_wait_time_data: DataFrame = filtered_data[['person', 'dep_time', 'wait_time']].loc[
+    min_wait_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'wait_time']].loc[
         filtered_data.groupby(by='person')['wait_time'].idxmin()].set_index(keys='person').rename(
         columns={'dep_time': 'min_wait_time_dep_time', 'wait_time': 'min_wait_time'})
 
-    trip_count_data: Series = filtered_data.groupby(by='person').size().rename(index='trip_count')
+    trip_count_data: pd.Series = filtered_data.groupby(by='person').size().rename(index='trip_count')
 
     # Concat and save.
-    output_df: DataFrame = pd.concat(
+    output_df: pd.DataFrame = pd.concat(
         objs=[mean_data, median_data, sum_data, max_trav_time_data, min_trav_time_data, max_wait_time_data,
               min_wait_time_data, trip_count_data], axis=1)
 
@@ -156,14 +156,14 @@ def main() -> None:
         None
     """
     selected_columns: list[str] = ['person', 'dep_time', 'trav_time', 'wait_time', 'modes']
-    scenario_a: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_a/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
-    scenario_b: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_b/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
-    scenario_c: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_c/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
-    scenario_d: DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_d/output_trips.csv.gz',
-                                        sep=';', usecols=selected_columns)
+    scenario_a: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_a/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
+    scenario_b: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_b/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
+    scenario_c: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_c/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
+    scenario_d: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_d/output_trips.csv.gz',
+                                           sep=';', usecols=selected_columns)
 
     process_and_save(data=scenario_a, file_name='scenario_a.csv')
     process_and_save(data=scenario_b, file_name='scenario_b.csv')
@@ -171,5 +171,5 @@ def main() -> None:
     process_and_save(data=scenario_d, file_name='scenario_d.csv')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

@@ -1,5 +1,5 @@
 """
-This script calculates accessibility indices for bus stops based on an origin-destination (OD) cost matrix`and outputs
+This script calculates accessibility indices for bus stops based on an origin-destination (OD) cost matrix and outputs
 the results in a CSV file.
 
 Key Features:
@@ -51,8 +51,10 @@ Output File:
         - `longitude`: The longitude of the bus stop.
         - `accessibility`: The total sum of distances from the origin to all destinations.
 """
-import csv
 import json
+from zipfile import ZipFile
+
+import pandas as pd
 
 
 def main() -> None:
@@ -62,23 +64,21 @@ def main() -> None:
     Returns:
         None
     """
-    with open(file='od_cost_matrix.json', mode='r') as file:
-        data = json.load(fp=file)
+    with ZipFile(file='od_cost_matrix.json.zip') as zip_file:
+        with zip_file.open(name='od_cost_matrix.json') as file:
+            data = json.load(fp=file)
 
     output: list[tuple[str, float, float, int]] = []
 
     for origin in data:
-        distances_sum: int = 0
-        for destination in origin['calculo']:
-            distances_sum += destination['distance']['value']
-
+        distances_sum = sum(destination['distance']['value'] for destination in origin['calculo'])
         output.append((origin['id'], origin['lat'], origin['lon'], distances_sum))
 
-    with open(file='ingram_indexes.csv', mode='w') as file:
-        writer = csv.writer(file)
-        writer.writerow(['stop', 'latitude', 'longitude', 'accessibility'])
-        writer.writerows(sorted(output, key=lambda x: x[3]))
+    dataframe: pd.DataFrame = pd.DataFrame(data=output,
+                                           columns=['stop', 'latitude', 'longitude', 'accessibility']).set_index('stop')
+    dataframe = dataframe.sort_values(by=['accessibility'])
+    dataframe.to_csv(path_or_buf='ingram_indexes.csv')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
