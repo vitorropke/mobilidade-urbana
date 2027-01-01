@@ -1,11 +1,15 @@
 """
-This script processes trip data from multiple transportation scenarios and generates statistical summaries for each
-scenario. The summaries include mean, median, sum, maximum, and minimum travel and wait times, along with the number of
+This script processes trip data from multiple transportation scenarios and generates
+statistical summaries for each
+scenario. The summaries include mean, median, sum, maximum, and minimum travel and
+wait times, along with the number of
 trips per route. The results are saved as CSV files.
 
 Key Features:
-    - Process trip data and generates statistical summaries for transportation scenarios.
-    - Calculates the mean, median, sum, maximum and minimum travel and wait times and trips per route.
+    - Process trip data and generates statistical summaries for transportation
+    scenarios.
+    - Calculates the mean, median, sum, maximum and minimum travel and wait times and
+    trips per route.
     - Process scenarios A, B, C and D.
     - Outputs the statistics into CSV files for each scenario.
 
@@ -13,17 +17,20 @@ Dependency:
     - `pandas`: Used for data manipulation and processing.
 
 Input Files:
-    - `output_trips.csv.gz`: A compressed CSV file coming from MATSim, for each scenario, containing the following
+    - `output_trips.csv.gz`: A compressed CSV file coming from MATSim, for each
+    scenario, containing the following
       columns:
         - `person`: The person id.
         - `trip_number`: The trip number the person is taking.
-        - `trip_id`: The trip id which is just a concatenation of `person` with `trip_number`.
+        - `trip_id`: The trip id which is just a concatenation of `person` with
+        `trip_number`.
         - `dep_time`: The person departure time.
         - `trav_time`: The time spent traveling, which also includes the `wait_time`.
         - `wait_time`: The time spent waiting for the public transportation.
         - `traveled_distance`: The distance traveled on the map.
         - `euclidean_distance`: The distance traveled in a straight line.
-        - `main_mode` and `longest_distance_mode`: The mode with the longest distance traveled.
+        - `main_mode` and `longest_distance_mode`: The mode with the longest distance
+        traveled.
         - `modes`: Transportation modes used during the trip.
         - `start_activity_type`: The origin type. E.g.: `home`, `work`, `shop`, etc.
         - `end_activity_type`: The destination type. E.g.: `home`, `work`, `shop`, etc.
@@ -39,7 +46,8 @@ Input Files:
         - `last_pt_egress_stop`: Last egress point.
 
 Output File:
-    - `scenario_a.csv`, `scenario_b.csv`, `scenario_c.csv` and `scenario_d.csv`: CSV files, for each scenario,
+    - `scenario_a.csv`, `scenario_b.csv`, `scenario_c.csv` and `scenario_d.csv`: CSV
+    files, for each scenario,
       containing the following columns:
         - `route`: The name of the route.
         - `trav_time_mean`: The mean travel time of the route.
@@ -48,127 +56,139 @@ Output File:
         - `wait_time_median`: The median wait time of the route.
         - `trav_time_sum`: The sum of all travel times of the route.
         - `wait_time_sum`: The sum of all waiting times of the route.
-        - `max_trav_time_dep_time`: The departure time at which the maximum travel time of the route occurred.
+        - `max_trav_time_dep_time`: The departure time at which the maximum travel
+        time of the route occurred.
         - `max_trav_time`: The maximum travel time of the route.
-        - `min_trav_time_dep_time`: The departure time at which the minimum travel time of the route occurred.
+        - `min_trav_time_dep_time`: The departure time at which the minimum travel
+        time of the route occurred.
         - `min_trav_time`: The minimum travel time of the route.
-        - `max_trav_time_wait_time`: The departure time at which the maximum wait time of the route occurred.
+        - `max_trav_time_wait_time`: The departure time at which the maximum wait
+        time of the route occurred.
         - `max_wait_time`: The maximum wait time of the route.
-        - `min_trav_time_wait_time`: The departure time at which the minimum wait time of the route occurred.
+        - `min_trav_time_wait_time`: The departure time at which the minimum wait
+        time of the route occurred.
         - `min_wait_time`: The minimum wait time of the route.
         - `trip_count`: The total number of trips of the route.
 """
+from pathlib import Path
+
 import pandas as pd
+from pandas import DataFrame
 
 
-def process_and_save(data: pd.DataFrame, file_name: str) -> None:
-    """
-    Processes trip data and saves statistical summaries to a CSV file.
+def compute_seed_stats(file_path: Path, selected_columns: list[str]) -> tuple[
+    DataFrame,
+    float,
+]:
+    """Calcula estatísticas por par OD para uma semente e retorna também o % excluído
+do filtro 'pt'."""
+    data: DataFrame = pd.read_csv(
+        file_path, sep=';', usecols=selected_columns,
+    )
+    total_trips: int = len(data)
 
-    This function performs the following steps:
-        1. Filters out walk-only trips and unnecessary columns.
-        2. Converts travel and wait times to minutes.
-        3. Computes mean, median, sum, maximum, and minimum values for travel and wait times, grouped by person.
-        4. Counts the number of trips per route.
-        5. Concatenates the results into a single pd.DataFrame.
-        6. (Optional) Formats time-related columns as `hh:mm:ss`.
-        7. Saves the processed pd.DataFrame to a CSV file.
-
-    Args:
-        data (pd.DataFrame): The pd.DataFrame containing trip data. Must include the columns:
-            - `person`: Identifier for each individual.
-            - `dep_time`: Departure time of the trip.
-            - `trav_time`: Total travel time.
-            - `wait_time`: Total waiting time.
-            - `modes`: Modes of transportation used in the trip.
-        file_name (str): The file path where the output CSV will be saved.
-
-    Returns:
-        None
-    """
-    # Remove all walk-only trips.
-    filtered_data = data[data['modes'] != 'walk'].drop(columns='modes').reset_index(drop=True)
+    # Considers only trips in which public transport 'pt' predominates.
+    filtered_data: DataFrame = data[data['longest_distance_mode'] == 'pt'].drop(
+        columns='longest_distance_mode',
+    ).reset_index(
+        drop=True,
+    )
+    excluded_pct = (
+        ((total_trips - len(
+            filtered_data,
+        )) / total_trips) * 100.0 if total_trips else 0.0
+    )
 
     # hh:mm:ss to minutes.
-    filtered_data['trav_time'] = pd.to_timedelta(arg=filtered_data['trav_time']).dt.total_seconds() / 60
-    filtered_data['wait_time'] = pd.to_timedelta(arg=filtered_data['wait_time']).dt.total_seconds() / 60
-
-    # Remove 25% of the longest trips
-    # filtered_data = filtered_data[filtered_data['trav_time'] < filtered_data['trav_time'].quantile(0.75)].reset_index(
-    #     drop=True)
-
-    # Only consider trips with less than 1:30 hour long.
-    filtered_data = filtered_data[filtered_data['trav_time'] < 90].reset_index(drop=True)
+    filtered_data['trav_time'] = (
+        pd.to_timedelta(
+            filtered_data['trav_time'],
+        ).dt.total_seconds() / 60.0
+    )
+    filtered_data['wait_time'] = (
+        pd.to_timedelta(
+            filtered_data['wait_time'],
+        ).dt.total_seconds() / 60.0
+    )
 
     # Remove the time component ' hh:mm:ss' from the person id.
-    filtered_data['person'] = filtered_data['person'].str[:-9]
+    filtered_data['route'] = filtered_data['person'].str[:-9]
 
-    # Calculate.
-    mean_data: pd.DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').mean().rename(
-        columns={'trav_time': 'trav_time_mean', 'wait_time': 'wait_time_mean'})
+    grouped = filtered_data.groupby('route')
 
-    median_data: pd.DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(
-        by='person').median().rename(
-        columns={'trav_time': 'trav_time_median', 'wait_time': 'wait_time_median'})
+    stats_df = pd.DataFrame({
+        'trav_time_mean': grouped['trav_time'].mean(),
+        'wait_time_mean': grouped['wait_time'].mean(),
+        'trav_time_median': grouped['trav_time'].median(),
+        'wait_time_median': grouped['wait_time'].median(),
+        'trav_time_sum': grouped['trav_time'].sum(),
+        'wait_time_sum': grouped['wait_time'].sum(),
+        'max_trav_time': grouped['trav_time'].max(),
+        'min_trav_time': grouped['trav_time'].min(),
+        'max_wait_time': grouped['wait_time'].max(),
+        'min_wait_time': grouped['wait_time'].min(),
+        'trip_count': grouped.size(),
+    })
+    return stats_df, excluded_pct
 
-    sum_data: pd.DataFrame = filtered_data[['person', 'trav_time', 'wait_time']].groupby(by='person').sum().rename(
-        columns={'trav_time': 'trav_time_sum', 'wait_time': 'wait_time_sum'})
 
-    max_trav_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'trav_time']].loc[
-        filtered_data.groupby(by='person')['trav_time'].idxmax()].set_index(keys='person').rename(
-        columns={'dep_time': 'max_trav_time_dep_time', 'trav_time': 'max_trav_time'})
+def summarize_scenario(
+    seeds: list[str],
+    base_dir: Path,
+    scenario: str,
+    selected_columns: list[str],
+) -> tuple[
+    DataFrame,
+    float,
+]:
+    """Agrega as 5 sementes de um cenário pela média por par OD."""
+    seed_dfs = []
+    excluded_pcts = []
 
-    min_trav_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'trav_time']].loc[
-        filtered_data.groupby(by='person')['trav_time'].idxmin()].set_index(keys='person').rename(
-        columns={'dep_time': 'min_trav_time_dep_time', 'trav_time': 'min_trav_time'})
+    for seed in seeds:
+        df, excl_pct = compute_seed_stats(
+            file_path=base_dir / seed / scenario / 'output_trips.csv.gz',
+            selected_columns=selected_columns,
+        )
+        seed_dfs.append(df)
+        excluded_pcts.append(excl_pct)
 
-    max_wait_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'wait_time']].loc[
-        filtered_data.groupby(by='person')['wait_time'].idxmax()].set_index(keys='person').rename(
-        columns={'dep_time': 'max_wait_time_dep_time', 'wait_time': 'max_wait_time'})
-
-    min_wait_time_data: pd.DataFrame = filtered_data[['person', 'dep_time', 'wait_time']].loc[
-        filtered_data.groupby(by='person')['wait_time'].idxmin()].set_index(keys='person').rename(
-        columns={'dep_time': 'min_wait_time_dep_time', 'wait_time': 'min_wait_time'})
-
-    trip_count_data: pd.Series = filtered_data.groupby(by='person').size().rename(index='trip_count')
-
-    # Concat and save.
-    output_df: pd.DataFrame = pd.concat(
-        objs=[mean_data, median_data, sum_data, max_trav_time_data, min_trav_time_data, max_wait_time_data,
-              min_wait_time_data, trip_count_data], axis=1)
-
-    # columns_to_convert_from_seconds_to_text: list[str] = ['trav_time_mean', 'wait_time_mean',
-    #                                                       'trav_time_median', 'wait_time_median',
-    #                                                       'max_trav_time', 'min_trav_time',
-    #                                                       'max_wait_time', 'min_wait_time']
-    # for column in columns_to_convert_from_seconds_to_text:
-    #     output_df[column] = pd.to_timedelta(arg=output_df[column], unit='minute').dt.components.apply(
-    #         lambda x: f"{x.hours:02}:{x.minutes:02}:{x.seconds:02}", axis=1)
-
-    output_df.to_csv(path_or_buf=file_name, index_label='route')
+    mean_df = pd.concat(objs=seed_dfs).groupby(level=0).mean()
+    mean_excluded_pct = sum(excluded_pcts) / len(excluded_pcts)
+    return mean_df, mean_excluded_pct
 
 
 def main() -> None:
-    """
-    Reads the `output_trips.csv` files for each scenario and calls the processing and saving function.
-
-    Returns:
-        None
-    """
-    selected_columns: list[str] = ['person', 'dep_time', 'trav_time', 'wait_time', 'modes']
-    scenario_a: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_a/output_trips.csv.gz',
-                                           sep=';', usecols=selected_columns)
-    scenario_b: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_b/output_trips.csv.gz',
-                                           sep=';', usecols=selected_columns)
-    scenario_c: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_c/output_trips.csv.gz',
-                                           sep=';', usecols=selected_columns)
-    scenario_d: pd.DataFrame = pd.read_csv(filepath_or_buffer='../1_matsim_outputs/scenario_d/output_trips.csv.gz',
-                                           sep=';', usecols=selected_columns)
-
-    process_and_save(data=scenario_a, file_name='scenario_a.csv')
-    process_and_save(data=scenario_b, file_name='scenario_b.csv')
-    process_and_save(data=scenario_c, file_name='scenario_c.csv')
-    process_and_save(data=scenario_d, file_name='scenario_d.csv')
+    scenarios: list[str] = [
+        'scenario_a',
+        'scenario_b',
+        'scenario_c',
+        'scenario_d',
+        'scenario_e',
+    ]
+    seeds: list[str] = ['4711', '4712', '4713', '4714', '4715']
+    base_dir: Path = Path('../1_matsim_outputs')
+    selected_columns: list[str] = [
+        'person',
+        'trav_time',
+        'wait_time',
+        'longest_distance_mode',
+    ]
+    for scenario in scenarios:
+        summary_df, excluded_pct = summarize_scenario(
+            seeds=seeds,
+            base_dir=base_dir,
+            scenario=scenario,
+            selected_columns=selected_columns,
+        )
+        summary_df.to_csv(path_or_buf=f'{scenario}.csv', index_label='route')
+        print(
+            f"{scenario}: excluídas (não-pt) = {excluded_pct:.2f}% | " f"mediana "
+            f"trav_time = "
+            f"{summary_df['trav_time_median'].median():.2f} min | " f"mediana "
+            f"wait_time = "
+            f"{summary_df['wait_time_median'].median():.2f} min",
+        )
 
 
 if __name__ == '__main__':

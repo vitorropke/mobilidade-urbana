@@ -1,37 +1,44 @@
 """
-This script calculates Allen et al.'s accessibility index for different public transportation scenarios based on
+This script calculates Allen et al.'s accessibility index for different public
+transportation scenarios based on
 statistical travel time data.
-It reads travel time data from CSV files, processes the data to compute accessibility indices, and outputs the results
+It reads travel time data from CSV files, processes the data to compute accessibility
+indices, and outputs the results
 to CSV files.
 
 Key Features:
-    - Calculates accessibility indices using the mean, median, and sum of travel times per route and stop.
+    - Calculates accessibility indices using the mean, median, and sum of travel
+    times per route and stop.
     - Processes multiple scenarios and saves the results separately for each scenario.
     - Outputs the results in CSV format.
 
 Equation:
-    The accessibility index is computed using the following equation, as defined by Allen et al. (1993):
+    The accessibility index is computed using the following equation, as defined by
+    Allen et al. (1993):
 
-    \begin{equation}
-        A_i = \frac{1}{n-1} \times \sum_j^n c_{ij}
-    \end{equation}
+    begin{equation}
+        A_i = frac{1}{n-1} times sum_j^n c_{ij}
+    end{equation}
 
-    \begin{itemize}
-        \item $A_i$: Accessibility of zone $i$.
-        \item $c_{ij}$: Cost incurred to move between zones $i$ and $j$.
-        \item $n$: Number of points used in the calculation.
-    \end{itemize}
+    begin{itemize}
+        item $A_i$: Accessibility of zone $i$.
+        item $c_{ij}$: Cost incurred to move between zones $i$ and $j$.
+        item $n$: Number of points used in the calculation.
+    end{itemize}
 
 Reference:
-    Allen, W., Liu, D., Singer, S., 1993. Accesibility measures of U.S. metropolitan areas. Transportation Research Part
-    B: Methodological 27, 439–449. URL:https://linkinghub.elsevier.com/retrieve/pii/0191261593900164,
+    Allen, W., Liu, D., Singer, S., 1993. Accessibility measures of U.S. metropolitan
+    areas. Transportation Research Part
+    B: Methodological 27, 439–449.
+    URL:https://linkinghub.elsevier.com/retrieve/pii/0191261593900164,
     doi:10.1016/0191-2615(93)90016-4.
 
 Dependency:
     - `pandas`: Used for data manipulation and processing.
 
 Input Files:
-    - `scenario_a.csv`, `scenario_b.csv`, `scenario_c.csv` and `scenario_d.csv`: CSV files, for each scenario,
+    - `scenario_a.csv`, `scenario_b.csv`, `scenario_c.csv` and `scenario_d.csv`: CSV
+    files, for each scenario,
       containing the following columns:
         - `route`: The name of the route.
         - `trav_time_mean`: The mean travel time of the route.
@@ -40,98 +47,128 @@ Input Files:
         - `wait_time_median`: The median wait time of the route.
         - `trav_time_sum`: The sum of all travel times of the route.
         - `wait_time_sum`: The sum of all waiting times of the route.
-        - `max_trav_time_dep_time`: The departure time at which the maximum travel time of the route occurred.
+        - `max_trav_time_dep_time`: The departure time at which the maximum travel
+        time of the route occurred.
         - `max_trav_time`: The maximum travel time of the route.
-        - `min_trav_time_dep_time`: The departure time at which the minimum travel time of the route occurred.
+        - `min_trav_time_dep_time`: The departure time at which the minimum travel
+        time of the route occurred.
         - `min_trav_time`: The minimum travel time of the route.
-        - `max_trav_time_wait_time`: The departure time at which the maximum wait time of the route occurred.
+        - `max_trav_time_wait_time`: The departure time at which the maximum wait
+        time of the route occurred.
         - `max_wait_time`: The maximum wait time of the route.
-        - `min_trav_time_wait_time`: The departure time at which the minimum wait time of the route occurred.
+        - `min_trav_time_wait_time`: The departure time at which the minimum wait
+        time of the route occurred.
         - `min_wait_time`: The minimum wait time of the route.
         - `trip_count`: The total number of trips of the route.
 
 Output Files:
-    - `scenario_a.csv`, `scenario_b.csv`, `scenario_c.csv` and `scenario_d.csv` for the 'allen/by_route/' and
+    - `scenario_a.csv`, `scenario_b.csv`, `scenario_c.csv` and `scenario_d.csv` for
+    the 'allen/by_route/' and
       'allen/by_stop/' directories, containing the following columns:
-        - `route` or `stop`: The name of the route or the name of the bus stop, respectively.
-        - `access_using_mean`: The accessibility value using the mean statistics.
-        - `access_using_median`: The accessibility value using the median statistics.
-        - `access_using_sum`: The accessibility value using the sum statistics.
+        - `route` or `stop`: The name of the route or the name of the bus stop,
+        respectively.
+        - `accessibility_using_mean`: The accessibility value using the mean statistics.
+        - `accessibility_using_median`: The accessibility value using the median
+        statistics.
+        - `accessibility_using_sum`: The accessibility value using the sum statistics.
 """
+from pathlib import Path
+
 import pandas as pd
+from pandas import DataFrame, Series
+from scipy import stats
 
 
-def calculate_by_route(data: pd.DataFrame, file_name: str) -> None:
-    """
-    Calculates Allen et al.'s accessibility index using travel times and saves the results to a CSV file.
+def load_od_medians(file_path: Path, selected_columns: list[str]) -> Series:
+    """Lê output_trips, filtra modo 'pt' e retorna a mediana de tempo (min) por par 
+    OD."""
 
-    Args:
-        data (pd.DataFrame): The pd.DataFrame containing travel time data with `trav_time_mean`, `trav_time_median`,
-            `trav_time_sum` and `trip_count` columns.
-        file_name (str): The file path where the output CSV will be saved.
+    data = pd.read_csv(filepath_or_buffer=file_path, sep=';', usecols=selected_columns)
 
-    Returns:
-        None
-    """
-    pd.DataFrame(data={
-        'access_using_mean': data['trav_time_mean'] / data['trip_count'],
-        'access_using_median': data['trav_time_median'] / data['trip_count'],
-        'access_using_sum': data['trav_time_sum'] / data['trip_count']
-    }).to_csv(path_or_buf=file_name)
+    # Considers only trips in which public transport 'pt' predominates.
+    filtered_data: DataFrame = data[data['longest_distance_mode'] == 'pt'].drop(
+        columns='longest_distance_mode',
+    ).reset_index(
+        drop=True,
+    )
+
+    # hh:mm:ss to minutes.
+    filtered_data['trav_time'] = (
+        pd.to_timedelta(arg=filtered_data['trav_time']).dt.total_seconds() / 60.0
+    )
+
+    # Remove the time component ' hh:mm:ss' from the person id.
+    filtered_data['od_pair'] = filtered_data['person'].str[:-9]
+
+    # Separate origin and destination from the  OD pair.
+    filtered_data[['origin', 'destination']] = filtered_data['od_pair'].str.split(
+        pat=' ',
+        expand=True,
+    )
+
+    # Calculate median by OD pair.
+    return filtered_data.groupby(by=['origin', 'destination'], as_index=False)[
+        'trav_time'
+    ].median()
 
 
-def calculate_by_stop(data: pd.DataFrame, file_name: str) -> None:
-    """
-    Splits travel time data by stop, calculates Allen et al.'s accessibility index, and saves the results to a CSV file.
+def calculate_by_origin(od_medians: Series, n_points: int) -> Series:
+    """Calcula a Eq. (2) por nó de origem: tempo mediano médio (min) para alcançar os
+    outros 9 nós."""
+    return od_medians.groupby('origin')['trav_time'].sum() / (n_points - 1)
 
-    Args:
-        data (pd.DataFrame): The pd.DataFrame containing travel time data indexed by stop.
-        file_name (str): The file path where the output CSV will be saved.
 
-    Returns:
-        None
-    """
-    split_data: pd.DataFrame = pd.DataFrame(data={
-        'stop': data.index.to_series().str.split(pat=' ', expand=True)[1],
-        'access_using_mean': data['trav_time_mean'],
-        'access_using_median': data['trav_time_median'],
-        'access_using_sum': data['trav_time_sum']
+def summarize_scenario(
+    runs: dict[str, Series],
+    n_points: int,
+    seeds: list[str],
+) -> DataFrame:
+    """Agrega as 5 sementes de um cenário em média e IC 95% (em minutos) por nó de
+    origem."""
+    seed_series = [
+        calculate_by_origin(od_medians=runs[seed], n_points=n_points).rename(seed) for
+        seed in seeds]
+    matrix = pd.concat(seed_series, axis=1)
+    mean = matrix.mean(
+        axis=1,
+    )
+    ci95 = matrix.sem(axis=1) * stats.t.ppf(0.975, df=len(seeds) - 1)
+
+    return DataFrame({
+        'mean_allen_min': mean, 'ci95': ci95.fillna(
+            0.0,
+        ),
     })
-
-    grouped_data: pd.DataFrame = split_data.groupby(by='stop').sum()
-
-    grouped_data = grouped_data / (grouped_data.shape[0] - 1)
-
-    grouped_data.to_csv(path_or_buf=file_name)
 
 
 def main() -> None:
-    """
-    Reads travel time data from CSV files for multiple scenarios, processes the data, and saves the results to CSV
-    files.
-
-    Returns:
-        None
-    """
-    selected_columns: list[str] = ['route', 'trav_time_mean', 'trav_time_median', 'trav_time_sum', 'trip_count']
-    scenario_a: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_a.csv', index_col='route',
-                                           usecols=selected_columns)
-    scenario_b: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_b.csv', index_col='route',
-                                           usecols=selected_columns)
-    scenario_c: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_c.csv', index_col='route',
-                                           usecols=selected_columns)
-    scenario_d: pd.DataFrame = pd.read_csv(filepath_or_buffer='../2_statistics/scenario_d.csv', index_col='route',
-                                           usecols=selected_columns)
-
-    calculate_by_route(data=scenario_a, file_name='allen/by_route/scenario_a.csv')
-    calculate_by_route(data=scenario_b, file_name='allen/by_route/scenario_b.csv')
-    calculate_by_route(data=scenario_c, file_name='allen/by_route/scenario_c.csv')
-    calculate_by_route(data=scenario_d, file_name='allen/by_route/scenario_d.csv')
-
-    calculate_by_stop(data=scenario_a, file_name='allen/by_stop/scenario_a.csv')
-    calculate_by_stop(data=scenario_b, file_name='allen/by_stop/scenario_b.csv')
-    calculate_by_stop(data=scenario_c, file_name='allen/by_stop/scenario_c.csv')
-    calculate_by_stop(data=scenario_d, file_name='allen/by_stop/scenario_d.csv')
+    scenarios = [
+        'scenario_a',
+        'scenario_b',
+        'scenario_c',
+        'scenario_d',
+        'scenario_e',
+    ]
+    base_dir: Path = Path('../1_matsim_outputs')
+    selected_columns: list[str] = ['person', 'trav_time', 'longest_distance_mode']
+    n_points: int = 10
+    seeds: list[str] = ['4711', '4712', '4713', '4714', '4715']
+    out_dir: Path = Path('allen')
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for scenario in scenarios:
+        runs = {seed: load_od_medians(
+            file_path=base_dir / seed / scenario / 'output_trips.csv.gz',
+            selected_columns=selected_columns,
+        ) for seed in seeds}
+        summary = summarize_scenario(runs=runs, n_points=n_points, seeds=seeds)
+        summary.to_csv(
+            out_dir / f'{scenario}.csv',
+            index_label='origin',
+        )
+        print(
+            f'{scenario}: média geral (Eq. 2) = '
+            f'{summary["mean_allen_min"].mean():.2f} min',
+        )
 
 
 if __name__ == '__main__':
